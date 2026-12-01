@@ -41,9 +41,9 @@ export function createDirectReader({fetcher=fetch,now=Date.now}={}){
   const directory=new Map(outletSnapshot.map(s=>[s.code,s]));
   async function post(path,body,authorization){
     const response=await fetcher(DIRECT_BASE+path,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json',language:'id',time_zone:'7',...(authorization?{authorization}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(10000),redirect:'error'});
-    if(!response.ok)fail('Server Kopi Kenangan sedang tidak tersedia.');
-    const raw=await response.text();if(raw.length>4e6)fail('Respons sumber terlalu besar.');const payload=JSON.parse(raw);
-    if(!isObject(payload)||payload.error_code!==0){const error=new Error('Permintaan ke Kopi Kenangan belum berhasil.');error.authExpired=payload?.error_code===444;throw error;}
+    if(!response.ok){const error=new Error('Server Kopi Kenangan sedang tidak tersedia.');error.code='KK_HTTP_'+response.status;error.stage=path;throw error;}
+    const raw=await response.text();if(raw.length>4e6)fail('Respons sumber terlalu besar.');let payload;try{payload=JSON.parse(raw);}catch{const error=new Error('Format respons sumber belum dikenali.');error.code='KK_RESPONSE_FORMAT';error.stage=path;throw error;}
+    if(!isObject(payload)||payload.error_code!==0){const error=new Error('Permintaan ke Kopi Kenangan belum berhasil.');error.authExpired=payload?.error_code===444;error.code=Number.isInteger(payload?.error_code)?'KK_ERROR_'+payload.error_code:'KK_RESPONSE_SCHEMA';error.stage=path;throw error;}
     return payload.data;
   }
   async function getToken(env){

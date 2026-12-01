@@ -5,7 +5,7 @@ const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const label = x => typeof x === 'string' ? x.trim().slice(0,500) : '';
 const identifier = x => (typeof x==='string'||typeof x==='number') && /^[A-Za-z0-9._:-]{1,100}$/.test(String(x));
 const money = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e8;
-class ProviderError extends Error { constructor(message,status=502){super(message);this.status=status;} }
+class ProviderError extends Error { constructor(message,status=502,code){super(message);this.status=status;this.code=code;} }
 function invalid(){throw new ProviderError('Format data sumber berubah. Menu belum dapat digunakan.');}
 function image(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:'';}catch{return '';}}
 export function normalizeStore(row, source='cached') {
@@ -57,7 +57,7 @@ export function createProviderAPI({fetcher=fetch,now=Date.now}={}){
       const read=async(path)=>{
         const key=base.origin+path;const entry=cache.get(key);if(entry&&entry.expires>now())return entry.value;
         if(!env.KK_PROVIDER_BASE){
-          let value;try{value=await directRead(path,env);}catch(error){throw new ProviderError(error?.message==='Nomor admin perlu diatur sebelum mengambil menu.'?error.message:'Data Kopi Kenangan belum dapat dimuat. Silakan coba lagi.',503);}
+          let value;try{value=await directRead(path,env);}catch(error){const diagnostic=/^(KK_HTTP_\d+|KK_ERROR_-?\d+|KK_RESPONSE_FORMAT|KK_RESPONSE_SCHEMA)$/.test(error?.code||'')?error.code:'KK_READ_UNAVAILABLE';throw new ProviderError(error?.message==='Nomor admin perlu diatur sebelum mengambil menu.'?error.message:'Data Kopi Kenangan belum dapat dimuat. Silakan coba lagi.',503,diagnostic);}
           if(cache.size>=100)cache.delete(cache.keys().next().value);cache.set(key,{value,expires:now()+15000});return value;
         }
         let response;try{response=await fetcher(base.origin+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000),redirect:'error'});}catch{throw new ProviderError('Sumber data belum dapat dihubungi. Silakan coba lagi.',503);}
@@ -81,6 +81,6 @@ export function createProviderAPI({fetcher=fetch,now=Date.now}={}){
       }
       const productId=url.searchParams.get('product');if(!productId||!/^\d{1,15}$/.test(productId))throw new ProviderError('Identitas produk belum mendukung pilihan varian.',400);
       const data=await read(`/api/options/${encodeURIComponent(code)}/${productId}`);return json({...meta,options:normalizeOptions(data,code,productId)});
-    }catch(error){return json({error:error instanceof ProviderError?error.message:'Data belum dapat dimuat. Silakan coba lagi.'},error instanceof ProviderError?error.status:500);}
+    }catch(error){return json({error:error instanceof ProviderError?error.message:'Data belum dapat dimuat. Silakan coba lagi.',...(error instanceof ProviderError&&error.code?{code:error.code}:{})},error instanceof ProviderError?error.status:500);}
   };
 }

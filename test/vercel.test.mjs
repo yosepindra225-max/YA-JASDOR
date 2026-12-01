@@ -27,7 +27,7 @@ test('Vercel handler cannot route to an external URL or transaction endpoint',as
 });
 test('Vercel read-only route returns normalized upstream sold-out products',async()=>{
   const api=createProviderAPI({fetcher:async()=>Response.json({store_code:'GI',groups:[{group_name:'Coffee',products:[{id:1,sku:'KKM',name:'Kopi',price:18000,available:false}]}]})});
-  const handler=createVercelHandler({api,environment:()=>({})});
+  const handler=createVercelHandler({api,environment:()=>({KK_PROVIDER_BASE:'https://provider.example'})});
   const response=await handler(new Request('https://ya.vercel.app/api/kk?endpoint=menu&store=GI'));
   assert.equal(response.status,200);assert.equal((await response.json()).products[0].available,false);
   assert.equal((await handler(new Request('https://ya.vercel.app/api/kk?endpoint=menu&store=GI',{method:'POST'}))).status,405);

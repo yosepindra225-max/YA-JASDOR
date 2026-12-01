@@ -40,7 +40,7 @@ Vercel Function memproses `/api/kk/outlets`, `/api/kk/status`, `/api/kk/menu`, d
 
 ## Sumber data
 
-Default `KK_PROVIDER_BASE=https://kopi-kenangan-outlets.vercel.app`. Ini server publik milik pengembang komunitas, bukan akses partner resmi dan tidak ada jaminan layanan. Untuk operasional, deploy salinan penyedia yang Anda kelola sesuai izin/lisensi yang berlaku, lalu atur `KK_PROVIDER_BASE` pada runtime hosting YA JASDOR. Variabel itu menerima origin HTTPS, bukan URL dari pengunjung. Konektor tidak memerlukan API key, tidak memakai token contoh dari GitHub, dan tidak mengirim nama/nomor pelanggan ke penyedia.
+Mode penyedia eksternal hanya digunakan jika `KK_PROVIDER_BASE` diisi. Referensi penyedia komunitas adalah `https://kopi-kenangan-outlets.vercel.app`, yang sedang paused saat pemeriksaan deployment. Ini server publik milik pengembang komunitas, bukan akses partner resmi dan tidak ada jaminan layanan. Untuk operasional, deploy salinan penyedia yang Anda kelola sesuai izin/lisensi yang berlaku, lalu atur `KK_PROVIDER_BASE` pada runtime hosting YA JASDOR. Variabel itu menerima origin HTTPS, bukan URL dari pengunjung. Konektor tidak memerlukan API key, tidak memakai token contoh dari GitHub, dan tidak mengirim nama/nomor pelanggan ke penyedia.
 
 Endpoint lokal:
 
@@ -62,3 +62,9 @@ Keranjang berlaku untuk satu outlet; menu contoh merek lain tidak boleh dicampur
 ## Hasil verifikasi sesi
 
 Pengujian lokal memakai fixture kontrak, kegagalan jaringan, status habis, kompatibilitas tambahan, batas outlet, dan isi WhatsApp; ini bukan bukti layanan upstream sedang aktif. Akses jaringan langsung pada komputer eksekusi gagal dengan DNS `ENOTFOUND`, sehingga akses data live dan browser belum diverifikasi. Publikasi sebelumnya juga terblokir DNS ke layanan Git hosting.
+
+## Pembaruan sumber setelah deployment
+
+Server publik komunitas yang sebelumnya dijadikan default ternyata berstatus Deployment Paused saat diuji. Default sekarang memakai direktori outlet publik yang dibundel (1.383 outlet, ketersediaan lama sengaja dihapus), serta pembaca server-side langsung untuk status outlet, menu pickup, dan varian. Referensi struktur data tetap berasal dari repositori komunitas. Direktori perlu diperbarui berkala lewat pembaruan kode; tidak diklaim sebagai daftar outlet real-time.
+
+Biarkan `KK_PROVIDER_BASE` kosong untuk mode ini. `WA_ADMIN_PHONE` tetap diperlukan: backend memakai nomor tersebut untuk membuat sesi guest web ordering saat membaca menu. Token hanya disimpan di memori server dan tidak dikirim ke browser. Tidak ada order atau pembayaran otomatis. Jika pembacaan langsung gagal, aplikasi menampilkan pesan kegagalan; tidak mengganti stok dengan data contoh. Jika status outlet gagal dibaca, status menjadi tidak diketahui, disertai penanda data tersimpan.

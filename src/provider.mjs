@@ -1,4 +1,5 @@
-export const DEFAULT_PROVIDER = 'https://kopi-kenangan-outlets.vercel.app';
+import {createDirectReader} from './direct-reader.mjs';
+export const DEFAULT_PROVIDER = 'https://order.kopikenangan.com';
 const codePattern = /^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const label = x => typeof x === 'string' ? x.trim().slice(0,500) : '';
@@ -8,7 +9,7 @@ class ProviderError extends Error { constructor(message,status=502){super(messag
 function invalid(){throw new ProviderError('Format data sumber berubah. Menu belum dapat digunakan.');}
 function image(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:'';}catch{return '';}}
 export function normalizeStore(row, source='cached') {
-  if(!object(row)||!codePattern.test(row.code)||!label(row.name))invalid();
+  if(!object(row)||typeof row.code!=='string'||!codePattern.test(row.code)||!label(row.name))invalid();
   return {code:row.code,name:label(row.name),address:label(row.address),isOpen:typeof row.is_open==='boolean'?row.is_open:null,source:label(row._source)||source};
 }
 export function normalizeMenu(payload,storeCode) {
@@ -44,7 +45,7 @@ export function normalizeOptions(payload,storeCode,productId){
   return {storeCode,productId,soldOut:payload.is_sold_out,dimensions,addons,variants};
 }
 export function createProviderAPI({fetcher=fetch,now=Date.now}={}){
-  const cache=new Map();
+  const cache=new Map(),directRead=createDirectReader({fetcher,now});
   return async function api(request,env={}){
     const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
     if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
@@ -55,6 +56,10 @@ export function createProviderAPI({fetcher=fetch,now=Date.now}={}){
       const base=new URL(env.KK_PROVIDER_BASE||DEFAULT_PROVIDER);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||base.pathname!=='/')throw new ProviderError('Alamat penyedia data belum dikonfigurasi dengan benar.',503);
       const read=async(path)=>{
         const key=base.origin+path;const entry=cache.get(key);if(entry&&entry.expires>now())return entry.value;
+        if(!env.KK_PROVIDER_BASE){
+          let value;try{value=await directRead(path,env);}catch(error){throw new ProviderError(error?.message==='Nomor admin perlu diatur sebelum mengambil menu.'?error.message:'Data Kopi Kenangan belum dapat dimuat. Silakan coba lagi.',503);}
+          if(cache.size>=100)cache.delete(cache.keys().next().value);cache.set(key,{value,expires:now()+15000});return value;
+        }
         let response;try{response=await fetcher(base.origin+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000),redirect:'error'});}catch{throw new ProviderError('Sumber data belum dapat dihubungi. Silakan coba lagi.',503);}
         if(!response.ok)throw new ProviderError(response.status===404?'Data outlet atau pilihan produk belum tersedia.':'Sumber data sedang tidak tersedia.',503);
         let value;try{const raw=await response.text();if(raw.length>4e6)throw new Error();value=JSON.parse(raw);}catch{throw new ProviderError('Respons sumber data belum dapat dibaca.');}

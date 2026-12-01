@@ -1,0 +1,1 @@
+{"name":"ya-jasdor","private":true,"type":"module","scripts":{"start":"node server.cjs","build":"node scripts/build.mjs","test":"node --test test/*.test.mjs"},"engines":{"node":">=22"}}
